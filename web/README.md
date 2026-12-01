@@ -24,6 +24,10 @@ Remove had taken its entries out before: the country's `<content>` stays, and th
 back into it. A country the device never had gets a `<content>` of its own (id from 9000000)
 in the first Map package, which Remove takes out again: the TAHUNA Tool calls every file in
 `Map/Countries` that `packages.xml` does not list unknown and wants to delete all maps.
+A `packages.xml` without a Map package (a Teasi PRO set up from a Teasi One2 card has only
+Software and Basemap) gets one behind the last package, named and numbered after the Basemap
+package (`Teasi One2 Basemap Update` 13 → `Teasi One2 Map Update` 14, as 6 → 7 on a PRO);
+its release id 9000000 marks it as ours, and Remove takes it out with its last `<content>`.
 Remove takes out only the entries of an original country; the first change, by either, keeps
 the old file as `packages.orig.xml`. Files in `Map/Countries` that `packages.xml` does not
 list (left by an install that did not finish, or written by an older installer) are shown

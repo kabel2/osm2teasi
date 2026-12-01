@@ -315,6 +315,9 @@ function patchPackages(xml, prefix, written, orig = '') {
     // a country the device never had gets a <content> of its own in the
     // first Map package: the TAHUNA Tool calls every file in Countries that
     // packages.xml does not list unknown and wants to delete all maps
+    // a device that never had maps (one set up from a Teasi One2 card, say)
+    // has no Map package at all; it gets one for the <content> to go into
+    if (!added.length && !/<type>Map<\/type>/.test(out)) out = mapPackage(out);
     if (!added.length) out = out.replace(/<package>[\s\S]*?<\/package>/g, pkg => {
       const rel = /<type>Map<\/type>[\s\S]*?\n([ \t]*)<release>[\s\S]*?(\n[ \t]*<\/release>)/.exec(pkg);
       if (added.length || !rel) return pkg;
@@ -348,7 +351,34 @@ function patchPackages(xml, prefix, written, orig = '') {
   // a <content> of our own goes when its last file goes
   out = out.replace(/[ \t]*<content>\s*<id>(\d+)<\/id>(?:(?!<file>)[\s\S])*?<\/content>[ \t]*\r?\n?/g,
                     (blk, id) => +id >= OWN_ID ? '' : blk);
+  // and a Map package of our own when its last <content> goes
+  out = out.replace(/[ \t]*<package>(?:(?!<\/package>)[\s\S])*?<release>\s*<id>(\d+)<\/id>(?:(?!<content>|<\/package>)[\s\S])*?<\/package>[ \t]*\r?\n?/g,
+                    (blk, id) => +id >= OWN_ID ? '' : blk);
   return {xml: out, changed, removed, added};
+}
+
+// A Map package like GPS Tuner's, named and numbered after the Basemap
+// package as on a Teasi PRO (Basemap Update 6, Map Update 7), behind the
+// last package.  The id of its release marks it as ours.
+function mapPackage(xml) {
+  const nl = xml.includes('\r\n') ? '\r\n' : '\n';
+  const i0 = (/\n([ \t]*)<package>/.exec(xml) || [, ' '])[1], s = i0 || ' ', i1 = i0 + s, i2 = i1 + s;
+  const pkgs = [...xml.matchAll(/<package>[\s\S]*?<\/package>/g)].map(m => m[0]);
+  const base = pkgs.find(p => /<type>Basemap<\/type>/.test(p)) || '';
+  const tag = t => (new RegExp('<' + t + '>([^<]*)</' + t + '>').exec(base) || [])[1];
+  const ids = pkgs.map(p => +(/<id>(\d+)<\/id>/.exec(p) || [, 0])[1]);
+  let id = base ? +tag('id') + 1 : Math.max(0, ...ids) + 1;
+  while (ids.includes(id)) id++;
+  const name = (tag('name') || 'Teasi Pro Basemap Update').replace(/Basemap/i, 'Map');
+  const date = new Date().toISOString().slice(0, 19).replace('T', ' ');
+  const pkg = [i0 + '<package>', i1 + '<id>' + id + '</id>', i1 + '<name>' + name + '</name>',
+               i1 + '<description>' + name + ' Package</description>', i1 + '<type>Map</type>',
+               i1 + '<image_url></image_url>', i1 + '<icon_url></icon_url>',
+               i1 + '<group>' + (tag('group') ?? 'EU_OSM_TA') + '</group>', i1 + '<release>',
+               i2 + '<id>' + OWN_ID + '</id>', i2 + '<version>5130</version>', i2 + '<date>' + date + '</date>',
+               i2 + '<note>Teasi Europe Map</note>', i1 + '</release>', i0 + '</package>'].join(nl);
+  return pkgs.length ? xml.replace(/<\/package>(?![\s\S]*<\/package>)/, '</package>' + nl + pkg)
+                     : xml.replace(/<\/root>/, pkg + nl + '</root>');
 }
 
 // The first change to packages.xml keeps the original next to it.

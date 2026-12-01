@@ -176,6 +176,29 @@ function check(c, label) {
   if (text('packages.xml') !== none) throw new Error('Remove left the new <content>: ' + text('packages.xml'));
   console.log('ok a new map gets its own <content>, Remove takes it out');
 
+  // a packages.xml without a Map package (a Teasi One2 card in a PRO) gets
+  // one after the Basemap package, and Remove takes it out with the map
+  t = await device();
+  const pkg = (id, name, type) => ' <package>\n  <id>' + id + '</id>\n  <name>' + name + '</name>\n  <type>' + type +
+    '</type>\n  <group>EU_OSM_TA</group>\n  <release>\n   <id>9' + id + '</id>\n   <version>5010</version>\n  </release>\n </package>\n';
+  const one2 = '<root>\n' + pkg(12, 'Teasi One2 Software Update', 'Software') +
+               pkg(13, 'Teasi One2 Basemap Update', 'Basemap') + '</root>\n';
+  t.bn.files.set('packages.xml', Buffer.from(one2));
+  await F.install(t.dev, flaky(Infinity), files, prefix, quiet);
+  const x3 = text('packages.xml');
+  const head = x3.slice(one2.length - '</root>\n'.length).replace(/<date>[^<]*</, '<date><');
+  if (!x3.startsWith(one2.replace('</root>\n', '')) ||
+      !head.startsWith(' <package>\n  <id>14</id>\n  <name>Teasi One2 Map Update</name>\n' +
+                       '  <description>Teasi One2 Map Update Package</description>\n  <type>Map</type>\n' +
+                       '  <image_url></image_url>\n  <icon_url></icon_url>\n  <group>EU_OSM_TA</group>\n' +
+                       '  <release>\n   <id>9000000</id>\n   <version>5130</version>\n   <date><\/date>\n' +
+                       '   <note>Teasi Europe Map</note>\n   <content>\n    <id>9000000</id>\n') ||
+      x3.split('<file>').length - 1 !== charts.length || !x3.endsWith('   </content>\n  </release>\n </package>\n</root>\n'))
+    throw new Error('no Map package made: ' + x3);
+  await F.removeMap(t.dev, prefix, () => {});
+  if (text('packages.xml') !== one2) throw new Error('Remove left the Map package: ' + text('packages.xml'));
+  console.log('ok a missing Map package is made, Remove takes it out');
+
   // files that packages.xml does not list: a complete map goes into it, what
   // an unfinished install left goes with its map, a file of no map goes too
   t = await device();
