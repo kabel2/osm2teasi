@@ -199,7 +199,8 @@ function content(n: number, prefix: string, version: string, indent: string, nl:
 // last package.  The id of its release marks it as ours.
 function addMapPackage(doc: Element) {
   const pkgs = doc.find('package');
-  const root = doc.elements()[0];
+  // only in a packages.xml as GPS Tuner writes it
+  const root = doc.element('root');
   if (!root) return;
   const base = pkgs.find((p) => p.get('type') === 'Basemap');
   const ids = pkgs.map(id);

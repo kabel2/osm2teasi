@@ -1,5 +1,5 @@
 import { html } from 'lit-html';
-import type { Words } from './en.ts';
+import type { LogLine, Words } from './en.ts';
 
 export const de: Words = {
   langName: 'Deutsch',
@@ -123,6 +123,22 @@ export const de: Words = {
   startOver: 'Die Karte noch einmal wählen, um von vorn anzufangen.',
   goOn: `Dieselbe Karte noch einmal wählen, dann geht es dort weiter, wo es aufgehört hat; ist das Laufwerk
     voll, vorher oben eine andere Karte entfernen.`,
+  log: (e: LogLine): string => {
+    switch (e.what) {
+      case 'kept':
+        return 'Original als BikeNav/packages.orig.xml gesichert';
+      case 'deleted':
+        return `gelöscht: ${e.name}`;
+      case 'already':
+        return `schon da: ${e.name}`;
+      case 'wrote':
+        return `geschrieben: ${e.name}`;
+      case 'packages':
+        return `packages.xml: ${e.changed} Einträge angepasst, ${e.added} hinzugefügt, ${e.removed} entfernt`;
+      case 'failed':
+        return `fehlgeschlagen: ${e.why}`;
+    }
+  },
   minutes: (n: number) => `${n} min`,
   seconds: (n: number) => `${n} s`,
 };

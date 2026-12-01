@@ -2,7 +2,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PackageSum } from '../src/lib/checksum.ts';
 import { CHART } from '../src/lib/countries.ts';
-import { type Device, openDevice, register, removeFiles, removeMap, unlisted } from '../src/lib/device.ts';
+import {
+  type Device,
+  type Event,
+  openDevice,
+  register,
+  removeFiles,
+  removeMap,
+  unlisted,
+} from '../src/lib/device.ts';
 import { finished, install } from '../src/lib/install.ts';
 import { patchPackages, type Written } from '../src/lib/packages.ts';
 import { centralDirectory } from '../src/lib/zip.ts';
@@ -104,6 +112,17 @@ describe('install', () => {
     const k = Object.keys(memo)[0];
     c.set(k, new Uint8Array(3));
     expect((await finished(dev, charts, memo))[k]).toBeUndefined();
+  });
+
+  it('says what it did', async () => {
+    const events: Event[] = [];
+    await install(dev, flaky(zip), files, prefix, { ...quiet, log: (e) => events.push(e) });
+    expect(events).toEqual([
+      { what: 'kept' },
+      { what: 'deleted', name: `${prefix}_ta.v20200101` },
+      ...charts.map((f) => ({ what: 'wrote', name: f.name })),
+      { what: 'packages', changed: 1, added: 0, removed: 0 },
+    ]);
   });
 
   it('stops when the zip changed on the server', async () => {

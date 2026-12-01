@@ -37,7 +37,7 @@ export async function install(
   for (const name of await oldFiles(dev, prefix)) {
     if (keep[name]) continue;
     await dev.countries.removeEntry(name);
-    log(`deleted ${name}`);
+    log({ what: 'deleted', name });
   }
   const written: Layers = {};
   for (const f of charts) {
@@ -45,22 +45,19 @@ export async function install(
     if (keep[f.name]) {
       written[layer] = keep[f.name];
       onBytes(f.size, true);
-      log(`already there: ${f.name}`);
+      log({ what: 'already', name: f.name });
       continue;
     }
     written[layer] = await writeFile(dev, open, f, wait, onBytes);
     save(Object.fromEntries(Object.values(written).map((x) => [x.name, x])));
-    log(`wrote ${f.name}`);
+    log({ what: 'wrote', name: f.name });
   }
   if (pk) {
     const orig = await readText(dev.bikenav, 'packages.orig.xml');
     const p = patchPackages(pk.text, prefix, written, orig?.text);
     if (p.changed.length || p.removed.length || p.added.length) {
       await writeText(dev.bikenav, pk.name, p.xml);
-      log(
-        `packages.xml: ${p.changed.length} entries updated, ${p.added.length} added, ` +
-          `${p.removed.length} removed`,
-      );
+      log({ what: 'packages', changed: p.changed.length, added: p.added.length, removed: p.removed.length });
     }
   }
   return written;

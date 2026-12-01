@@ -1,4 +1,8 @@
 import { html } from 'lit-html';
+import type { Event } from '../lib/device.ts';
+
+// a line of the log under an install or a removal
+export type LogLine = Event | { what: 'failed'; why: string };
 
 // The words of both pages.  de.ts has to have every one of them, with the
 // same parameters; the type of this object makes sure it does.
@@ -125,6 +129,22 @@ export const en = {
   startOver: 'Choose the map again to start over.',
   goOn: `Choose the same map again and it goes on where it stopped; if the drive is full, remove another map
     above first.`,
+  log: (e: LogLine): string => {
+    switch (e.what) {
+      case 'kept':
+        return 'kept the original as BikeNav/packages.orig.xml';
+      case 'deleted':
+        return `deleted ${e.name}`;
+      case 'already':
+        return `already there: ${e.name}`;
+      case 'wrote':
+        return `wrote ${e.name}`;
+      case 'packages':
+        return `packages.xml: ${e.changed} entries updated, ${e.added} added, ${e.removed} removed`;
+      case 'failed':
+        return `failed: ${e.why}`;
+    }
+  },
   minutes: (n: number) => `${n} min`,
   seconds: (n: number) => `${n} s`,
 };

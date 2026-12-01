@@ -1,5 +1,6 @@
 // The installer: choose the Teasi, pick a map, write it onto the device.
 import { html, nothing, type TemplateResult } from 'lit-html';
+import type { LogLine } from '../i18n/en.ts';
 import { lang, t } from '../i18n/index.ts';
 import { CHART, localName } from '../lib/countries.ts';
 import {
@@ -8,6 +9,7 @@ import {
   type DirHandle,
   type InstalledMap,
   installedMaps,
+  type Log,
   oldFiles,
   openDevice,
   register,
@@ -47,11 +49,11 @@ interface Job {
   result?: { ok: boolean; text: string };
   waiting?: string;
   awake?: string;
-  lines: string[];
+  lines: LogLine[];
 }
 let job: Job | null = null;
 
-const message = (title: TemplateResult | string, lines: string[] = []) => {
+const message = (title: TemplateResult | string, lines: LogLine[] = []) => {
   job = { title, lines };
   update();
 };
@@ -78,13 +80,13 @@ async function pick() {
 }
 
 // Run a change to the device, show what it did and read the device again.
-async function change(done: string, work: (log: (s: string) => void) => Promise<void>) {
+async function change(done: string, work: (log: Log) => Promise<void>) {
   busy = true;
-  const lines: string[] = [];
+  const lines: LogLine[] = [];
   try {
-    await work((s) => lines.push(s));
+    await work((e) => lines.push(e));
   } catch (e) {
-    lines.push(`failed: ${(e as Error).message}`);
+    lines.push({ what: 'failed', why: (e as Error).message });
   }
   busy = false;
   message(done, lines);
@@ -256,8 +258,8 @@ async function run(files: ZipEntry[], label: string, id: string, open: Open) {
   const recent: [number, number][] = [];
   let last = 0;
   let lock: WakeLockSentinel | null = null;
-  const log = (s: string) => {
-    j.lines.push(s);
+  const log: Log = (e) => {
+    j.lines.push(e);
     update(scrollLog);
   };
   // the rate over the last half minute, so that a pause does not linger in it
@@ -333,7 +335,7 @@ async function run(files: ZipEntry[], label: string, id: string, open: Open) {
   } catch (e) {
     const stale = e instanceof FetchError && e.stale;
     if (stale) forget();
-    log(`failed: ${(e as Error).message}`);
+    j.lines.push({ what: 'failed', why: (e as Error).message });
     j.result = { ok: false, text: `${t.failed((e as Error).message)} ${stale ? t.startOver : t.goOn}` };
   } finally {
     busy = false;
@@ -363,7 +365,7 @@ const jobView = (j: Job | null) => {
     }
     ${j.waiting ? html`<div class="bad">${j.waiting}</div>` : nothing}
     ${j.awake ? html`<div class="mute">${j.awake}</div>` : nothing}
-    ${j.lines.length ? html`<div class="log">${j.lines.join('\n')}</div>` : nothing}`;
+    ${j.lines.length ? html`<div class="log">${j.lines.map(t.log).join('\n')}</div>` : nothing}`;
 };
 
 // ---- the page ----

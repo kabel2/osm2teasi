@@ -32,7 +32,12 @@ export interface Device {
   supported: boolean; // a serial batch with the key the maps are made for
 }
 
-export type Log = (line: string) => void;
+// What a change to the device did, for the page to put into words.
+export type Event =
+  | { what: 'kept' } // the original packages.xml as packages.orig.xml
+  | { what: 'deleted' | 'already' | 'wrote'; name: string }
+  | { what: 'packages'; changed: number; added: number; removed: number };
+export type Log = (e: Event) => void;
 
 async function child<K extends 'file' | 'directory'>(dir: DirHandle, name: string, kind: K) {
   for await (const [n, h] of dir.entries())
@@ -145,7 +150,7 @@ export async function register(dev: Device, prefix: string, log: Log) {
   const orig = await readText(dev.bikenav, 'packages.orig.xml');
   const p = patchPackages(pk.text, prefix, written, orig?.text);
   await writeText(dev.bikenav, pk.name, p.xml);
-  log(`packages.xml: ${p.changed.length} entries updated, ${p.added.length} added`);
+  log({ what: 'packages', changed: p.changed.length, added: p.added.length, removed: p.removed.length });
 }
 
 // The files of a map on the device, also those an earlier, interrupted
@@ -168,13 +173,13 @@ export async function removeMap(dev: Device, prefix: string, log: Log) {
   if (!p.removed.length) return;
   await backup(dev, pk.text, log);
   await writeText(dev.bikenav, pk.name, p.xml);
-  log(`packages.xml: removed ${p.removed.length} entries`);
+  log({ what: 'packages', changed: p.changed.length, added: p.added.length, removed: p.removed.length });
 }
 
 export async function removeFiles(dev: Device, names: string[], log: Log) {
   for (const name of names) {
     await dev.countries.removeEntry(name);
-    log(`deleted ${name}`);
+    log({ what: 'deleted', name });
   }
 }
 
@@ -182,7 +187,7 @@ export async function removeFiles(dev: Device, names: string[], log: Log) {
 export async function backup(dev: Device, text: string | undefined, log: Log) {
   if (text !== undefined && !(await child(dev.bikenav, 'packages.orig.xml', 'file'))) {
     await writeText(dev.bikenav, 'packages.orig.xml', text);
-    log('kept the original as BikeNav/packages.orig.xml');
+    log({ what: 'kept' });
   }
 }
 
