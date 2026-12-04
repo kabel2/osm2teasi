@@ -7,6 +7,7 @@ import {
   type Device,
   DeviceError,
   type DirHandle,
+  FORMAT,
   type InstalledMap,
   installedMaps,
   type Log,
@@ -39,6 +40,9 @@ let maps: Record<string, InstalledMap> = {};
 let odd: Record<string, Unlisted> = {};
 let deviceError = '';
 let busy = false;
+
+// device software too old for the maps here (it wants an older map format)
+const oldSoftware = () => dev?.format != null && dev.format < FORMAT;
 
 // what the job area shows: a message, or an install running or finished
 interface Job {
@@ -120,6 +124,7 @@ const deviceView = () => {
   return html`<div class="box">
       <b>${dev.model || 'Teasi'}</b>${dev.serial ? `, ${t.serial(dev.serial)}` : ''}
       ${dev.supported ? html`<span class="ok">— ${t.supported}</span>` : html`<span class="bad">— ${t.unsupported}</span>`}
+      ${oldSoftware() ? html`<p class="bad">${t.oldSoftware}</p>` : nothing}
       <table style="margin-top:8px">
         ${names.map(
           (n) => html`<tr>
@@ -385,10 +390,11 @@ const view = () => html`
 
   <h2>${t.step2}</h2>
   ${mapList(
-    (r) => html`<button ?disabled=${!dev || busy} @click=${() => fromServer(r)}>${t.install}</button>`,
+    (r) =>
+      html`<button ?disabled=${!dev || busy || oldSoftware()} @click=${() => fromServer(r)}>${t.install}</button>`,
     true,
   )}
-  <p class="mute">${t.ownZip} <input type="file" accept=".zip" ?disabled=${busy} @change=${fromFile}></p>
+  <p class="mute">${t.ownZip} <input type="file" accept=".zip" ?disabled=${busy || oldSoftware()} @change=${fromFile}></p>
 
   <h2>${t.step3}</h2>
   ${jobView(job)}

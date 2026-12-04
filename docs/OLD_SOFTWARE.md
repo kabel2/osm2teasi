@@ -55,6 +55,12 @@ software: on the new one 0x48–0x4a have their own icons and filters.
 
 ## Installing on an old device
 
+The web installer reads the format out of `BikeNav/Program/bikenav.exe`
+(`web/src/lib/device.ts`, `formatOf`: the highest `mov rd, #0x1b00` /
+`orr rX, rd, #0x5a..0x6f` pair; 0x1B61 in the 2016 software, 0x1B62 in the
+2021 one). For an older software it installs nothing and asks the user to get
+in touch instead. By hand:
+
 1. `teasi oldsw <file> <out> --magic` for the street layer (node bits for
    files built before 2026-12-04, routing cache size) and the POI layer
    (types); every other layer needs only the magic.

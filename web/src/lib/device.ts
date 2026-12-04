@@ -30,6 +30,33 @@ export interface Device {
   serial: string;
   model: string;
   supported: boolean; // a serial batch with the key the maps are made for
+  // The highest map format the device software checks for, null when unknown.
+  // The maps here are 0x1B62 (the 2021 software); the 2016 one wants 0x1B61.
+  format: number | null;
+}
+
+// The map format the maps here are written in.
+export const FORMAT = 0x1b62;
+
+// bikenav.exe builds the format versions it compares a chart header against
+// as `mov rd, #0x1b00` and a little later `orr rX, rd, #0x5a..0x6f`
+// (ARM, little endian); the highest one is the format its chart loader wants
+// (FUN_003f282c: 0x1B62 in the 2021 software, FUN_0038bbac: 0x1B61 in 2016).
+export function formatOf(exe: Uint8Array): number | null {
+  const v = new DataView(exe.buffer, exe.byteOffset, exe.byteLength);
+  let best: number | null = null;
+  for (let o = 0; o + 24 <= exe.length; o += 4) {
+    const w = v.getUint32(o, true);
+    if ((w & 0xffff0fff) >>> 0 !== 0xe3a00c1b) continue;
+    const rd = (w >>> 12) & 15;
+    for (let j = 1; j <= 5; j++) {
+      const w2 = v.getUint32(o + 4 * j, true);
+      const imm = w2 & 0xff;
+      if ((w2 & 0xfff00f00) >>> 0 === 0xe3800000 && ((w2 >>> 16) & 15) === rd && imm >= 0x5a && imm < 0x70)
+        best = Math.max(best ?? 0, 0x1b00 | imm);
+    }
+  }
+  return best;
 }
 
 // What a change to the device did, for the page to put into words.
@@ -54,7 +81,7 @@ export async function openDevice(picked: DirHandle): Promise<Device> {
   const map = await child(bikenav, 'Map', 'directory');
   const countries = map && (await child(map, 'Countries', 'directory'));
   if (!countries) throw new DeviceError('noCountries');
-  const dev = { bikenav, countries, serial: '', model: '', supported: false };
+  const dev: Device = { bikenav, countries, serial: '', model: '', supported: false, format: null };
   const id = await child(bikenav, 'deviceid.dat', 'file');
   if (id) {
     const b = new Uint8Array(await (await id.getFile()).arrayBuffer());
@@ -65,6 +92,9 @@ export async function openDevice(picked: DirHandle): Promise<Device> {
     dev.model = new TextDecoder('utf-16le').decode(b.subarray(8 + n, 8 + n + 2 * m));
   }
   dev.supported = BATCHES.includes(dev.serial.slice(0, 8));
+  const program = await child(bikenav, 'Program', 'directory');
+  const exe = program && (await child(program, 'bikenav.exe', 'file'));
+  if (exe) dev.format = formatOf(new Uint8Array(await (await exe.getFile()).arrayBuffer()));
   return dev;
 }
 

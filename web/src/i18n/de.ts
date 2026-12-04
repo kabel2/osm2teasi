@@ -78,6 +78,9 @@ export const de: Words = {
   serial: (s: string) => `Seriennummer ${s}`,
   supported: 'unterstützt',
   unsupported: 'Serie nicht in der Liste, die Karten lassen sich darauf nicht öffnen',
+  oldSoftware: html`Auf diesem Teasi läuft eine ältere Gerätesoftware. Die Karten hier sind für die
+    Software von 2021 gemacht und lassen sich darauf nicht öffnen (das Teasi meldet dann, die Karten seien
+    nicht korrekt installiert). Bitte bei <a href="mailto:marius1692@web.de">marius1692@web.de</a> melden.`,
   noMapsOnDevice: 'Keine Karten auf dem Gerät.',
   remove: 'Entfernen',
   install: 'Installieren',
