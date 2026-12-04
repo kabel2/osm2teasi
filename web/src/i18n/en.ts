@@ -84,7 +84,7 @@ export const en = {
   supported: 'supported',
   unsupported: 'serial batch not in the list, the maps will not open on it',
   oldSoftware: html`This Teasi runs older device software. The maps here are made for the 2021 software
-    and will not open on it (the Teasi then says the maps are not installed correctly). Please get in touch
+    and do not work on it, they are simply not shown. Please get in touch
     at <a href="mailto:marius1692@web.de">marius1692@web.de</a>.`,
   noMapsOnDevice: 'No maps on the device.',
   remove: 'Remove',
