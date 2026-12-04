@@ -949,11 +949,13 @@ pub fn build(
                 out.push((vec![w0, fl[k], climb, w3], c, heading(x, y, a, b, f)));
             }
             ensure!(out.len() < 64, "graph node with {} edges", out.len());
-            nodes.push(vec![
+            let mut node = vec![
                 bedges.len() as u32 | (out.len() as u32) << 26,
                 gv[g as usize] << 16 | gu[g as usize],
                 turns(&out),
-            ]);
+            ];
+            layers::b_node_old_pos(&mut node);
+            nodes.push(node);
             bedges.extend(out.into_iter().map(|(e, _, _)| e));
         }
         ensure!(bedges.len() < 1 << 19, "B cell with {} edges", bedges.len());

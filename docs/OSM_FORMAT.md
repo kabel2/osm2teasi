@@ -242,7 +242,7 @@ directions).
 
 | Field | Content |
 |---|---|
-| `[0]` | bits 0–18 = index of the first edge, bit 19 = has an extra entry, bits 26–31 = number of edges (the adjacency list) |
+| `[0]` | bits 0–18 = index of the first edge, bit 19 = has an extra entry, bits 26–31 = number of edges (the adjacency list). Bits 20–25 = the position again, coarsely: `(u >> 13) & 7` in bits 20–22, `(v >> 13) & 7` in bits 23–25. The 2021 software masks them away and the 2021 originals leave them 0, but the **2016 software** reads the position only from here (its A* heuristic and the route start), so `teasi osm` writes them (`layers::b_node_old_pos`, docs/OLD_SOFTWARE.md) |
 | `[1]` | position `(v << 16) \| u` with `u = floor(x · 65535/65536)`, x = the position within the 8×8 cell in 360°/2²⁷ (**the cell is mapped onto 0…65535**, exact in 98–99 % of cases); no margin (`layers.b_node_latlon`) |
 | `[2]` | **left turns** (crossing oncoming traffic): a list of 6-bit entries `from \| to << 3` (indices into the node's edge list: arriving over edge `from`, continuing over edge `to`), terminated by 0. The router adds 90,000 for one (`FUN_003cf4d8`, a loop over `node[2] >> 6k & 0x3f`). Only filled at nodes with **at least three edges of class ≤ 7** and only between those; a left turn = a change of direction of more than 35° to the left (the first segment, x scaled by cos(latitude)). At most 5 entries, otherwise 0 |
 

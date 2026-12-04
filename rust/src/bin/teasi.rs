@@ -29,6 +29,11 @@ usage: teasi <command> [arguments]
   md5s <chart>               'area cx cy md5' per record (to compare two charts)
   check <chart>...           parse and rebuild every record; must be byte-identical
   roundtrip <chart> [out]    decode the whole file, write it again, compare records
+  oldsw <chart> <out> [--magic]
+                             a chart for the 2016 software: node positions into
+                             the routing graph (runs on both), POI types it does
+                             not know remapped; --magic also sets the old format
+                             version 0x1B61 (then only the old one runs it)
   index <ta chart|table>     search index: parse, rebuild and compare
   addr <file.osm.pbf> [out]  addresses, places and interpolation ways from OSM
                              (out: one sorted line per address, places and ways)
@@ -261,6 +266,71 @@ fn check(path: &str) -> Result<bool> {
 }
 
 /// Decode a file, rebuild it with the writer and compare record by record.
+/// An existing chart for the 2016 software: the node positions into the B
+/// records (only the street layer has them), the POI types it does not know
+/// remapped (osmpoi) and, with `magic`, the old format version and the routing
+/// cache size the old software can afford (`chart::OLD_B_CACHE`).  Only the
+/// node positions are harmless for the 2021 software.
+fn oldsw(path: &str, out: &str, magic: bool) -> Result<()> {
+    let c = Chart::open(path)?;
+    let sign = if c.generic() { chart::Signer::generic() } else { chart::Signer::bound() };
+    let (meta, mut content) = teasi::writer::read_all(&c)?;
+    let (mut nodes, mut pois, mut dropped) = (0usize, 0usize, 0usize);
+    for t in content.iter_mut() {
+        let Some(areas) = t.areas.as_mut() else { continue };
+        for raw in areas.get_mut(&'B').into_iter().flat_map(|b| b.values_mut()) {
+            let mut rec = layers::parse_b(raw)?;
+            for n in rec.nodes.iter_mut() {
+                layers::b_node_old_pos(n);
+            }
+            nodes += rec.nodes.len();
+            *raw = layers::build_b(&rec);
+        }
+        if c.layer() != layers::LAYER_OSMPOI {
+            continue;
+        }
+        for raw in areas.get_mut(&'D').into_iter().flat_map(|d| d.values_mut()) {
+            let mut rec = layers::parse_d(raw)?;
+            let a5 = &mut rec.arrays[4];
+            let n = a5.len();
+            a5.retain_mut(|it| match layers::poi_type_old(it.s[4]) {
+                Some(t) => {
+                    pois += (t != it.s[4]) as usize;
+                    it.s[4] = t;
+                    true
+                }
+                None => false,
+            });
+            if a5.len() != n {
+                dropped += n - a5.len();
+                rec.hdr[0] = (a5.len() * 0x18) as u32;
+                rec.hdr[11] = a5.len() as u32;
+            }
+            *raw = layers::build_arrays(&rec, &layers::D_SPEC);
+        }
+    }
+    let mut new = teasi::writer::write_chart(&meta, &content, &sign, None)?;
+    if magic {
+        new[..4].copy_from_slice(&chart::MAGIC_OLD.to_le_bytes());
+        let b = chart::u32_at(&new, 0x64).min(chart::OLD_B_CACHE);
+        new[0x64..0x68].copy_from_slice(&b.to_le_bytes());
+        let mac = sign.mac(&new)?;
+        new[0x34..0x44].copy_from_slice(&mac);
+    }
+    std::fs::write(out, &new)?;
+    println!(
+        "{}: {} B nodes, {} POI types remapped, {} dropped, magic 0x{:X}, {}, {} bytes",
+        out,
+        nodes,
+        pois,
+        dropped,
+        chart::u32_at(&new, 0),
+        if c.generic() { "generic" } else { "bound" },
+        new.len()
+    );
+    Ok(())
+}
+
 fn roundtrip(path: &str, out: Option<&str>) -> Result<bool> {
     let c = Chart::open(path)?;
     let sign = chart::Signer::bound();
@@ -1053,6 +1123,13 @@ fn run() -> Result<bool> {
         }
         "md5s" => {
             md5s(&args[1])?;
+            Ok(true)
+        }
+        "oldsw" => {
+            if args.len() < 3 {
+                bail!("usage: teasi oldsw <chart> <out> [--magic]");
+            }
+            oldsw(&args[1], &args[2], opt("magic").is_some())?;
             Ok(true)
         }
         "roundtrip" => {

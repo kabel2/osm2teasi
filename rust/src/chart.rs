@@ -8,6 +8,18 @@ use crate::lzma;
 use crate::pc1;
 
 pub const MAGIC: u32 = 0x1B62;
+/// The format version the 2016 software (svn 14885) accepts: its loader
+/// `FUN_0038bbac` wants exactly 0x1B61, everything else in the header is the
+/// same (docs/OLD_SOFTWARE.md).  Neither the MAC nor the packages.xml checksum
+/// covers it.
+pub const MAGIC_OLD: u32 = 0x1B61;
+/// The 2016 software takes all its map buffers out of one 89 MB area
+/// (`FUN_001bb6e4`, 0x5500000) and sizes its routing cache as 7 x the B size in
+/// the header at 0x64, at least 7 x this value (`FUN_00387600`).  A larger
+/// header value leaves no room for the 9.6 MB of the route search, so the old
+/// header must not claim more; the cache evicts and compacts records (LRU,
+/// `FUN_0021efd4`), so larger cells still load.
+pub const OLD_B_CACHE: u32 = 0x401640;
 pub const SECRET: &[u8] = b"d8ethebrestezexaqathaTrepedEkubafr5vuhaprupe3ucUphedeyuhaGespenU";
 pub const HEAD: usize = 0x159C; // tile head size; records start here
 pub const BLOB: usize = 0x157C; // the tile's 32-byte record key, PC1 encrypted
@@ -597,8 +609,8 @@ pub struct Chart {
 impl Chart {
     pub fn open(path: &str) -> Result<Chart> {
         let data = std::fs::read(path)?;
-        if data.len() < 0x844 || u32_at(&data, 0) != MAGIC {
-            bail!("{}: not a chart file (magic 0x1B62)", path);
+        if data.len() < 0x844 || ![MAGIC, MAGIC_OLD].contains(&u32_at(&data, 0)) {
+            bail!("{}: not a chart file (magic 0x1B62 or 0x1B61)", path);
         }
         Ok(Chart { key: global_key(&device()), data })
     }

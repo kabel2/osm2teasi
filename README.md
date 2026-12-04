@@ -46,6 +46,10 @@ under `<serial>/7/943/20317/`.
 Every format has its own document in [docs/](docs/), each with a section "Building it from
 OSM" (commands, runtime, RAM) and a section "Open questions".
 
+The maps are made for the 2021 device software. Devices that still run the 2016
+software need a slightly different file, see [docs/OLD_SOFTWARE.md](docs/OLD_SOFTWARE.md)
+(`teasi oldsw`).
+
 ## Layout of this repository
 
 ```

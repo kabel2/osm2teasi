@@ -476,6 +476,33 @@ pub fn parse_b(raw: &[u8]) -> Result<BRec> {
     })
 }
 
+/// Copies a node's position into bits 20-25 of its word `[0]`: 3 bits of x
+/// (20-22) and of y (23-25), i.e. 1/8 of the 8x8 cell.  The 2016 software
+/// reads the position only there (heuristic of the A* search and route start:
+/// `FUN_00368ec8`, `FUN_003683f8`, `FUN_0036a9a0`, `FUN_0036e790`), the 2021
+/// one only from word `[1]` and masks these bits away everywhere, so files
+/// with them run on both.  Without them the old router sees every node at its
+/// cell's corner and never finishes a route.
+pub fn b_node_old_pos(node: &mut [u32]) {
+    let (u, v) = (node[1] & 0xFFFF, node[1] >> 16);
+    node[0] = node[0] & 0xFC0F_FFFF | (u >> 13 & 7) << 20 | (v >> 13 & 7) << 23;
+}
+
+/// The 2016 software knows POI types 0..0x46 only (its tables have 71
+/// entries, `0 < t < 0x47`, and the drawing code indexes them unchecked); the
+/// names of 0..0x46 are the same in both.  The 2021 additions go to their
+/// nearest old type: 0x48 landmark -> 0x46 landmark (the same name),
+/// 0x49 museum and 0x4a zoo -> 0x09 important tourist attraction;
+/// 0x47 conti_services has no counterpart (None = drop the POI).
+pub fn poi_type_old(t: u32) -> Option<u32> {
+    match t {
+        0..=0x46 => Some(t),
+        0x48 => Some(0x46),
+        0x49 | 0x4a => Some(0x09),
+        _ => None,
+    }
+}
+
 pub fn build_b(rec: &BRec) -> Vec<u8> {
     let mut out = Vec::new();
     put_u32s(&mut out, &rec.hdr);
